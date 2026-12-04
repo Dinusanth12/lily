@@ -82,17 +82,19 @@ function petalSurface(o) {
   return { pos, width, inner };
 }
 
+// Stargazer palette: white margins, a raspberry band down each petal, crimson freckles, a green-gold throat.
 const C = {
-  crimson: [0.82, 0.07, 0.27], pink: [0.95, 0.33, 0.52], pale: [1.0, 0.86, 0.91], deep: [0.46, 0.01, 0.14],
-  nectar: [0.90, 0.82, 0.22], backPink: [0.80, 0.42, 0.55], backGreen: [0.66, 0.70, 0.34],
-  wiltY: [0.88, 0.76, 0.26], wiltP: [0.74, 0.40, 0.50], leafD: [0.10, 0.26, 0.08], leafL: [0.32, 0.52, 0.18],
+  white: [1.0, 0.95, 0.97], rasp: [0.93, 0.22, 0.50], crim: [0.76, 0.05, 0.27], spot: [0.48, 0.02, 0.12],
+  throat: [0.74, 0.86, 0.36], pale: [1.0, 0.9, 0.94],
+  backWhite: [0.97, 0.88, 0.92], backPink: [0.90, 0.52, 0.68], backGreen: [0.62, 0.74, 0.38],
+  wiltY: [0.93, 0.80, 0.80], wiltP: [0.80, 0.42, 0.56], leafD: [0.10, 0.26, 0.08], leafL: [0.32, 0.52, 0.18],
 };
 
 function addPetal(fr, o, mode, nPts, nHair) {
   const S = petalSurface(o);
   const spots = [];
-  if (mode !== 'leaf') for (let i = 0; i < (mode === 'lily' ? 110 : 40); i++)
-    spots.push([0.07 + 0.62 * Math.pow(rand(), 1.25), rnd(-0.8, 0.8), rnd(0.004, 0.011) * o.L]);
+  if (mode !== 'leaf') for (let i = 0; i < (mode === 'lily' ? 140 : 40); i++)   // freckles sit in the pink band
+    spots.push([0.1 + 0.5 * Math.pow(rand(), 1.15), rnd(-0.5, 0.5), rnd(0.0035, 0.0095) * o.L]);
   for (let i = 0; i < nPts; i++) {
     const u = Math.pow(rand(), 0.85), v = rnd(-1, 1), av = Math.abs(v);
     const P = S.pos(u, v), e = 0.004;
@@ -109,20 +111,21 @@ function addPetal(fr, o, mode, nPts, nHair) {
       c = mix3(C.wiltY, C.wiltP, smooth(0.25, 0.9, av) * 0.8 + 0.15 * Math.sin(u * 9 + v * 3));
       c = mix3(c, C.pale, smooth(0.86, 1, av) * 0.8);
     } else if (front) {
-      c = mix3(C.crimson, C.pink, smooth(0.3, 0.85, av));
-      if (av < 0.12 && u > 0.25) c = mix3(c, C.deep, 0.35 * (1 - av / 0.12));
-      c = mix3(c, C.pale, Math.max(smooth(0.8, 1.0, av), smooth(0.86, 1, u) * 0.6));
-      const nect = (1 - smooth(0.12, 0.5, u)) * (1 - smooth(0.08, 0.3 + 0.2 * (1 - u), av));
-      c = mix3(c, C.nectar, nect);
+      const band = 0.7 * (1 - 0.4 * u);                                   // pink band narrows toward the tip
+      c = mix3(C.white, C.rasp, 1 - smooth(band * 0.6, band, av));
+      c = mix3(c, C.crim, (1 - smooth(0.0, band * 0.5, av)) * smooth(0.1, 0.35, u) * 0.7);
+      c = mix3(c, C.white, smooth(0.84, 1.0, u) * 0.8);                  // tips fade back to white
+      const throat = (1 - smooth(0.08, 0.34, u)) * (1 - smooth(0.05, 0.2 + 0.2 * (1 - u), av));
+      c = mix3(c, C.throat, throat);                                       // green-gold star in the throat
     } else {
-      c = mix3(C.backPink, C.backGreen, (1 - smooth(0.0, 0.35, av)) * 0.75);
-      c = mix3(c, C.pale, smooth(0.8, 1, av) * 0.7);
+      c = mix3(C.backWhite, C.backPink, (1 - smooth(0.0, 0.45, av)) * 0.65);
+      c = mix3(c, C.backGreen, (1 - smooth(0.0, 0.3, u)) * 0.7);
     }
     if (mode !== 'leaf' && (front || mode === 'wilt')) {
       const w = S.width(u);
       for (let s = 0; s < spots.length; s++) {
         const sp = spots[s], du = (u - sp[0]) * o.L, dv = (v - sp[1]) * w;
-        if (du * du * 0.5 + dv * dv < sp[2] * sp[2]) { c = mix3(c, C.deep, mode === 'lily' ? 0.9 : 0.5); break; }
+        if (du * du * 0.5 + dv * dv < sp[2] * sp[2]) { c = mix3(c, C.spot, mode === 'lily' ? 0.92 : 0.5); break; }
       }
     }
     const diff = Math.max(0, n[0] * LIGHT[0] + n[1] * LIGHT[1] + n[2] * LIGHT[2]);
@@ -148,12 +151,13 @@ function addPetal(fr, o, mode, nPts, nHair) {
 
 function petalOpts(L, az, inner, droop) {
   return {
-    L: L * rnd(0.9, 1.06), W: L * (inner ? rnd(0.2, 0.235) : rnd(0.15, 0.18)), az,
-    phi0: droop ? rnd(0.05, 0.25) : rnd(0.7, 0.9),
-    a1: droop ? rnd(0.3, 0.7) : rnd(0.9, 1.25),
-    a2: droop ? rnd(0.2, 1.2) : rnd(1.2, 2.3),
-    tw: rnd(-1.0, 1.0), bend: rnd(-0.18, 0.18), k: rnd(0.22, 0.4),
-    ruf: rnd(0.16, 0.3), fr: rnd(16, 26), ph: rnd(0, TAU),
+    // stargazers open wide and flat, with broad petals and tips that curl back only gently
+    L: L * rnd(0.92, 1.05), W: L * (inner ? rnd(0.27, 0.31) : rnd(0.2, 0.23)), az,
+    phi0: droop ? rnd(0.05, 0.25) : rnd(0.85, 1.0),
+    a1: droop ? rnd(0.3, 0.7) : rnd(0.55, 0.8),
+    a2: droop ? rnd(0.2, 1.2) : rnd(0.7, 1.3),
+    tw: rnd(-0.6, 0.6), bend: rnd(-0.12, 0.12), k: rnd(0.18, 0.32),
+    ruf: inner ? rnd(0.2, 0.3) : rnd(0.1, 0.18), fr: rnd(16, 24), ph: rnd(0, TAU),
   };
 }
 
@@ -166,7 +170,7 @@ function addStamens(fr, L) {
     const at = t => { const r = spread * len * t * t, z = len * t * (1 - 0.15 * t); return [ca * r, sa * r, z]; };
     for (let k = 0; k < 520; k++) {
       const t = rand(), p = at(t), j = 0.007 * L;
-      const c = pist ? [0.72, 0.8, 0.42] : mix3([0.80, 0.86, 0.36], [0.97, 0.80, 0.2], t);
+      const c = pist ? [0.62, 0.78, 0.4] : mix3([0.80, 0.90, 0.62], [0.90, 0.94, 0.78], t);   // pale green filaments
       const sh = rnd(0.7, 1.15);
       put(PTS, fr.pt([p[0] + rnd(-j, j), p[1] + rnd(-j, j), p[2] + rnd(-j, j)]), c.map(x => Math.min(1, x * sh)), [0, 0, 0], rand(), 0);
     }
@@ -176,7 +180,7 @@ function addStamens(fr, L) {
       const s = rnd(-1, 1), th = rnd(0, TAU), rr = (pist ? 0.022 : 0.02) * L * Math.sqrt(1 - s * s);
       const along = pist ? ax : side, o2 = cross(along, pist ? side : ax), hl = (pist ? 0.02 : 0.075) * L;
       const p = [0, 1, 2].map(q => tip[q] + along[q] * s * hl + (o2[q] * Math.cos(th) + (pist ? side[q] : ax[q]) * Math.sin(th)) * rr);
-      const c = pist ? [0.45, 0.5, 0.22] : mix3([0.55, 0.2, 0.05], [0.9, 0.5, 0.15], rand());
+      const c = pist ? [0.42, 0.52, 0.22] : mix3([0.42, 0.13, 0.04], [0.72, 0.30, 0.08], rand());   // rust anthers
       put(PTS, fr.pt(p), c, [0, 0, 0], rand(), 0);
     }
   }
@@ -187,7 +191,7 @@ function addLily(center, axis, L, opts = {}) {
   const n = opts.n || 15000;
   for (let k = 0; k < 2; k++) for (let i = 0; i < 3; i++) {
     const az = base + i * TAU / 3 + (k ? TAU / 6 : 0) + rnd(-.12, .12);
-    addPetal(fr, petalOpts(L, az, k === 1, droop), droop ? 'wilt' : 'lily', k ? n : n * 0.8 | 0, droop ? 400 : 700);
+    addPetal(fr, petalOpts(L, az, k === 1, droop), droop ? 'wilt' : 'lily', k ? n : n * 0.85 | 0, droop ? 300 : 180);
   }
   if (!droop) addStamens(fr, L);
 }
@@ -204,7 +208,8 @@ function addBud(center, axis, L) {
     const rad = 0.17 * L * Math.pow(Math.sin(Math.PI * Math.pow(s, 0.72)), 0.8) * (1 + 0.1 * rib);
     const p = fr.pt([rad * Math.cos(th), rad * Math.sin(th), s * L]);
     let n = fr.dir(norm([Math.cos(th), Math.sin(th), 0.25 - s * 0.5])); if (n[2] < 0) n = n.map(x => -x);
-    let c = mix3([0.28, 0.46, 0.14], [0.88, 0.84, 0.3], smooth(0.05, 0.55, s));
+    let c = mix3([0.28, 0.46, 0.14], [0.62, 0.74, 0.34], smooth(0.05, 0.5, s));
+    c = mix3(c, [0.9, 0.56, 0.68], smooth(0.45, 0.95, s) * 0.75);      // stargazer buds blush pink at the tip
     if (rib < -0.75) c = mix3(c, [0.3, 0.4, 0.1], 0.6);
     const sh = (0.3 + 0.8 * Math.max(0, n[0] * LIGHT[0] + n[1] * LIGHT[1] + n[2] * LIGHT[2])) * rnd(0.85, 1.15);
     put(PTS, p, c.map(x => Math.min(1, x * sh)), [0, 0, 0], rand(), 0);
